@@ -1,0 +1,137 @@
+import { useStore, type InternalNode, type Node } from '@xyflow/react';
+
+export interface ConnectorFamily {
+  id: string;
+  husbandPersonId: string | null;
+  wifePersonId: string | null;
+}
+
+interface Props {
+  families: ConnectorFamily[];
+  kidsByFamily: Map<string, string[]>;
+  posOf: (id: string) => { x: number; y: number };
+  nodeW: number;
+  nodeH: number;
+}
+
+type Side = 'top' | 'bottom' | 'left' | 'right';
+
+export function FamilyConnectors({ families, kidsByFamily, posOf, nodeW, nodeH }: Props) {
+  const tx = useStore((s) => s.transform[0]);
+  const ty = useStore((s) => s.transform[1]);
+  const zoom = useStore((s) => s.transform[2]);
+  const nodeLookup = useStore((s) => s.nodeLookup) as Map<string, InternalNode<Node>>;
+
+  const resolve = (id: string, handleId: Side, type: 'source' | 'target'): { x: number; y: number } | null => {
+    const n = nodeLookup.get(id);
+    if (!n) return null;
+    const hb = n.internals?.handleBounds?.[type];
+    const h = hb?.find((hh) => hh.id === handleId);
+    const abs = n.internals?.positionAbsolute ?? n.position ?? posOf(id);
+    if (h) return { x: abs.x + h.x + h.width / 2, y: abs.y + h.y + h.height / 2 };
+    // Fallback using measured bounding box.
+    const w = n.measured?.width ?? nodeW;
+    const ht = n.measured?.height ?? nodeH;
+    switch (handleId) {
+      case 'left':
+        return { x: abs.x, y: abs.y + ht / 2 };
+      case 'right':
+        return { x: abs.x + w, y: abs.y + ht / 2 };
+      case 'top':
+        return { x: abs.x + w / 2, y: abs.y };
+      case 'bottom':
+        return { x: abs.x + w / 2, y: abs.y + ht };
+    }
+  };
+
+  const seenPair = new Set<string>();
+
+  return (
+    <svg
+      className="pointer-events-none absolute inset-0 text-foreground"
+      style={{ width: '100%', height: '100%', overflow: 'visible', zIndex: 0 }}
+    >
+      <g
+        transform={`translate(${tx} ${ty}) scale(${zoom})`}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.25}
+        strokeOpacity={0.45}
+        strokeLinecap="square"
+      >
+        {families.map((f) => {
+          const hasPartners = !!f.husbandPersonId && !!f.wifePersonId;
+          const kids = kidsByFamily.get(f.id) ?? [];
+          if (!hasPartners && kids.length === 0) return null;
+
+          const paths: Array<string> = [];
+
+          let stemX: number | null = null;
+          let stemTopY: number | null = null;
+
+          if (hasPartners) {
+            const pairKey = [f.husbandPersonId!, f.wifePersonId!].sort().join('|');
+            const a = posOf(f.husbandPersonId!);
+            const b = posOf(f.wifePersonId!);
+            const leftIsA = a.x <= b.x;
+            const leftId = leftIsA ? f.husbandPersonId! : f.wifePersonId!;
+            const rightId = leftIsA ? f.wifePersonId! : f.husbandPersonId!;
+            const lr = resolve(leftId, 'right', 'source');
+            const rl = resolve(rightId, 'left', 'target');
+            if (lr && rl) {
+              const lineY = (lr.y + rl.y) / 2;
+              if (!seenPair.has(pairKey)) {
+                seenPair.add(pairKey);
+                if (rl.x > lr.x) paths.push(`M${lr.x},${lineY} L${rl.x},${lineY}`);
+              }
+              stemX = (lr.x + rl.x) / 2;
+              stemTopY = lineY;
+            }
+          } else if (f.husbandPersonId || f.wifePersonId) {
+            const loneId = (f.husbandPersonId ?? f.wifePersonId)!;
+            const bot = resolve(loneId, 'bottom', 'source');
+            if (bot) {
+              stemX = bot.x;
+              stemTopY = bot.y;
+            }
+          }
+
+          if (kids.length > 0 && stemX !== null && stemTopY !== null) {
+            const kidInfos = kids
+              .map((id) => ({ id, pos: resolve(id, 'top', 'target') }))
+              .filter((k): k is { id: string; pos: { x: number; y: number } } => k.pos !== null);
+            if (kidInfos.length === 0) {
+              return null;
+            }
+
+            const kidXs = kidInfos.map((k) => k.pos.x);
+            const minKidY = Math.min(...kidInfos.map((k) => k.pos.y));
+            const busY = Math.max(stemTopY + 20, minKidY - 30);
+
+            paths.push(`M${stemX},${stemTopY} L${stemX},${busY}`);
+
+            if (kidInfos.length === 1) {
+              const k = kidInfos[0]!;
+              if (Math.abs(k.pos.x - stemX) > 0.5) {
+                paths.push(`M${stemX},${busY} L${k.pos.x},${busY}`);
+              }
+              paths.push(`M${k.pos.x},${busY} L${k.pos.x},${k.pos.y}`);
+            } else {
+              const busMinX = Math.min(stemX, ...kidXs);
+              const busMaxX = Math.max(stemX, ...kidXs);
+              if (busMaxX - busMinX > 0.5) {
+                paths.push(`M${busMinX},${busY} L${busMaxX},${busY}`);
+              }
+              for (const k of kidInfos) {
+                paths.push(`M${k.pos.x},${busY} L${k.pos.x},${k.pos.y}`);
+              }
+            }
+          }
+
+          if (paths.length === 0) return null;
+          return <path key={f.id} d={paths.join(' ')} />;
+        })}
+      </g>
+    </svg>
+  );
+}

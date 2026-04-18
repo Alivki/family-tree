@@ -1,0 +1,120 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Surfaces — clean white + warm cream sidebar */
+    --background: 0 0% 100%;
+    --foreground: 150 17% 13%;           /* #1B2620 ink */
+    --card: 0 0% 100%;
+    --card-foreground: 150 17% 13%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 150 17% 13%;
+
+    /* Brand — vibrant Aett green */
+    --primary: 146 95% 37%;              /* #05BA5A */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 80 8% 94%;              /* warm light */
+    --secondary-foreground: 150 17% 13%;
+    --muted: 80 8% 94%;
+    --muted-foreground: 150 4% 44%;      /* #6A746E */
+    --accent: 146 56% 90%;               /* green-100 */
+    --accent-foreground: 149 97% 12%;    /* green-900 */
+
+    --destructive: 9 51% 37%;            /* #8C3A2E */
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 150 17% 90%;
+    --input: 150 17% 88%;
+    --ring: 146 95% 37%;
+    --radius: 0.625rem;                  /* ~10px */
+
+    /* Sidebar — cream editorial surface */
+    --sidebar: 80 12% 96%;               /* #F5F6F3 */
+    --sidebar-foreground: 150 10% 24%;
+    --sidebar-primary: 146 95% 37%;      /* brand green mark */
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 150 8% 88%;        /* soft gray hover */
+    --sidebar-accent-foreground: 150 17% 13%;
+    --sidebar-active: 150 6% 93%;        /* softer light gray active */
+    --sidebar-active-foreground: 150 17% 13%;
+    --sidebar-border: 150 12% 88%;
+    --sidebar-ring: 146 95% 37%;
+  }
+
+  .dark {
+    --background: 150 17% 8%;
+    --foreground: 80 8% 94%;
+    --card: 150 17% 10%;
+    --card-foreground: 80 8% 94%;
+    --popover: 150 17% 10%;
+    --popover-foreground: 80 8% 94%;
+    --primary: 146 80% 45%;
+    --primary-foreground: 150 17% 8%;
+    --secondary: 150 12% 16%;
+    --secondary-foreground: 80 8% 94%;
+    --muted: 150 12% 16%;
+    --muted-foreground: 150 4% 64%;
+    --accent: 149 50% 20%;
+    --accent-foreground: 146 60% 85%;
+    --destructive: 9 45% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 150 12% 18%;
+    --input: 150 12% 18%;
+    --ring: 146 80% 45%;
+
+    --sidebar: 150 17% 10%;
+    --sidebar-foreground: 80 8% 90%;
+    --sidebar-primary: 146 80% 45%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 150 12% 18%;
+    --sidebar-accent-foreground: 80 8% 94%;
+    --sidebar-active: 150 14% 24%;
+    --sidebar-active-foreground: 80 8% 94%;
+    --sidebar-border: 150 12% 18%;
+    --sidebar-ring: 146 80% 45%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+
+  ::selection {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+  }
+  ::-moz-selection {
+    background-color: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
+  }
+}
+
+@keyframes grow-left {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+[data-sidebar="menu-button"]:hover,
+[data-sidebar="menu-sub-button"]:hover,
+[data-sidebar="menu-action"]:hover {
+  background-color: hsl(var(--sidebar-accent)) !important;
+  color: hsl(var(--sidebar-accent-foreground)) !important;
+}
+[data-sidebar="menu-button"][data-active="true"],
+[data-sidebar="menu-sub-button"][data-active="true"] {
+  background-color: hsl(var(--sidebar-active)) !important;
+  color: hsl(var(--sidebar-active-foreground)) !important;
+  font-weight: 500;
+}
