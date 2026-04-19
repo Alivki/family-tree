@@ -53,7 +53,7 @@ const routeTitles: Record<string, string> = {
   '/signup': 'Opprett konto',
 };
 
-const FOCAL_VIEWS = new Set(['canvas', 'pedigree', 'descendants', 'fan']);
+const FOCAL_VIEWS = new Set(['pedigree', 'descendants', 'fan']);
 
 function RootComponent() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -130,8 +130,7 @@ function TreeHeader({ treeId, segment }: { treeId: string; segment: string }) {
   const showFocal = FOCAL_VIEWS.has(segment);
 
   function setFocal(id: string) {
-    if (segment === 'canvas') navigate({ to: '/trees/$treeId/canvas', params: { treeId }, search: { focal: id } });
-    else if (segment === 'pedigree') navigate({ to: '/trees/$treeId/pedigree', params: { treeId }, search: { focal: id } });
+    if (segment === 'pedigree') navigate({ to: '/trees/$treeId/pedigree', params: { treeId }, search: { focal: id } });
     else if (segment === 'descendants') navigate({ to: '/trees/$treeId/descendants', params: { treeId }, search: { focal: id } });
     else if (segment === 'fan') navigate({ to: '/trees/$treeId/fan', params: { treeId }, search: { focal: id } });
   }

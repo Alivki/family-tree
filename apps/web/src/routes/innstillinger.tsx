@@ -1,6 +1,11 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
+import { meQuery } from '@/queries/me';
 
 export const Route = createFileRoute('/innstillinger')({
+  beforeLoad: async ({ context: { queryClient } }) => {
+    const me = await queryClient.fetchQuery(meQuery);
+    if (!me) throw redirect({ to: '/login', search: { redirect: '/innstillinger' } });
+  },
   component: SettingsPage,
 });
 

@@ -110,21 +110,27 @@ async function applyPatch(
     .where(eq(person.id, current.id))
     .returning();
 
-  await tx.insert(entityChangeLog).values({
-    id: ulid(),
-    treeId: current.treeId,
-    entityKind: 'person',
-    entityId: current.id,
-    fromVersion: current.version,
-    toVersion: nextVersion,
-    changedFields: Object.keys(patch),
-    patch,
-    authorId: userId,
-  });
-  await tx
-    .update(tree)
-    .set({ version: sql`${tree.version} + 1`, updatedAt: new Date() })
-    .where(eq(tree.id, current.treeId));
+  const changedKeys = Object.keys(patch);
+  const isCanvasOnly =
+    changedKeys.length > 0 && changedKeys.every((k) => k === 'canvasX' || k === 'canvasY');
+
+  if (!isCanvasOnly) {
+    await tx.insert(entityChangeLog).values({
+      id: ulid(),
+      treeId: current.treeId,
+      entityKind: 'person',
+      entityId: current.id,
+      fromVersion: current.version,
+      toVersion: nextVersion,
+      changedFields: changedKeys,
+      patch,
+      authorId: userId,
+    });
+    await tx
+      .update(tree)
+      .set({ version: sql`${tree.version} + 1`, updatedAt: new Date() })
+      .where(eq(tree.id, current.treeId));
+  }
 
   return { ok: true as const, person: updated!, autoMerged };
 }

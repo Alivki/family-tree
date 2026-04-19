@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { z } from 'zod';
 import {
   Background,
   ControlButton,
@@ -42,13 +41,12 @@ import {
   ConnectRelationDialog,
   type ConnectionSpec,
 } from '@/components/tree/connect-relation-dialog';
-import { pedigreeLayout } from '@/components/tree/layout';
+import { autoLayout } from '@/components/tree/layout';
 import { childrenQuery, familiesQuery, peopleQuery } from '@/queries/trees';
 import { patchPerson } from '@/lib/sync';
 import { cn } from '@/lib/utils';
 
 export const Route = createFileRoute('/trees/$treeId/canvas')({
-  validateSearch: z.object({ focal: z.string().optional() }),
   component: CanvasView,
 });
 
@@ -92,7 +90,6 @@ function CanvasView() {
 
 function CanvasInner() {
   const { treeId } = Route.useParams();
-  const { focal } = Route.useSearch();
   const qc = useQueryClient();
   const rf = useReactFlow();
   const people = useQuery(peopleQuery(treeId));
@@ -205,10 +202,7 @@ function CanvasInner() {
   const runLayout = useCallback(
     (style: NodeStyle, fit = true) => {
       if (!people.data || !families.data || !children.data) return;
-      const focalId = focal ?? selectedId ?? people.data[0]?.id;
-      if (!focalId) return;
-      const positions = pedigreeLayout(
-        focalId,
+      const positions = autoLayout(
         people.data.map((p) => ({ id: p.id })),
         families.data.map((f) => ({
           id: f.id,
@@ -225,7 +219,7 @@ function CanvasInner() {
       }
       if (fit) setTimeout(() => rf.fitView({ padding: 0.2, duration: 400 }), 30);
     },
-    [people.data, families.data, children.data, saveCanvasPosition, rf, selectedId, focal],
+    [people.data, families.data, children.data, saveCanvasPosition, rf],
   );
 
   const format = useCallback(() => runLayout(nodeStyle), [runLayout, nodeStyle]);

@@ -1,12 +1,27 @@
 import { useState } from 'react';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { meQuery } from '@/queries/me';
 import { treesQuery, useCreateTree } from '@/queries/trees';
 import { uploadGedcom } from '@/lib/sync';
 
+const NEW_TREE = '__new__';
+
 export const Route = createFileRoute('/import')({
+  beforeLoad: async ({ context: { queryClient } }) => {
+    const me = await queryClient.fetchQuery(meQuery);
+    if (!me) throw redirect({ to: '/login', search: { redirect: '/import' } });
+  },
   component: ImportPage,
 });
 
@@ -48,19 +63,27 @@ function ImportPage() {
         </p>
       </header>
 
-      <label className="flex flex-col gap-1 text-sm">
-        <span className="text-muted-foreground">Mål-tre</span>
-        <select
-          value={targetTreeId}
-          onChange={(e) => setTargetTreeId(e.target.value)}
-          className="rounded-md border bg-background px-3 py-2 text-sm"
+      <div className="flex flex-col gap-1.5 text-sm">
+        <Label htmlFor="import-target-tree" className="text-muted-foreground">
+          Mål-tre
+        </Label>
+        <Select
+          value={targetTreeId === '' ? NEW_TREE : targetTreeId}
+          onValueChange={(v) => setTargetTreeId(v === NEW_TREE ? '' : v)}
         >
-          <option value="">— Opprett nytt tre —</option>
-          {trees.data?.map((t) => (
-            <option key={t.id} value={t.id}>{t.name}</option>
-          ))}
-        </select>
-      </label>
+          <SelectTrigger id="import-target-tree">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NEW_TREE}>— Opprett nytt tre —</SelectItem>
+            {trees.data?.map((t) => (
+              <SelectItem key={t.id} value={t.id}>
+                {t.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
       <label className="flex h-48 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-border bg-card text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground">
         <Upload className="size-6" />

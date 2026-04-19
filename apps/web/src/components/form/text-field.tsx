@@ -13,6 +13,7 @@ interface TextFieldProps {
   label: string;
   placeholder?: string;
   type?: React.HTMLInputTypeAttribute;
+  autoComplete?: string;
   className?: string;
   startAdornment?: ReactNode;
   endAdornment?: ReactNode;
@@ -22,6 +23,7 @@ export function TextField({
   label,
   placeholder,
   type = 'text',
+  autoComplete,
   className,
   startAdornment,
   endAdornment,
@@ -40,6 +42,7 @@ export function TextField({
           name={field.name}
           type={type}
           placeholder={placeholder}
+          autoComplete={autoComplete}
           value={field.state.value}
           onBlur={field.handleBlur}
           onChange={(e) => field.handleChange(e.target.value)}

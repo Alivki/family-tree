@@ -1,4 +1,11 @@
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { useFieldContext } from './context';
 import { FieldErrors } from './field-errors';
@@ -10,27 +17,39 @@ interface SelectFieldProps {
   placeholder?: string;
 }
 
+// Radix Select treats '' as "uncontrolled". We use a sentinel for the
+// "no value" option so the component can stay controlled.
+const EMPTY_VALUE = '__empty__';
+
 export function SelectField({ label, options, className, placeholder }: SelectFieldProps) {
   const field = useFieldContext<string>();
   const isTouched = field.state.meta.isTouched;
   const errorsToShow = isTouched ? field.state.meta.errors : [];
+  const value = field.state.value ?? '';
 
   return (
     <div className={cn('space-y-2', className)}>
       <Label htmlFor={field.name}>{label}</Label>
-      <select
-        id={field.name}
-        name={field.name}
-        value={field.state.value ?? ''}
-        onBlur={field.handleBlur}
-        onChange={(e) => field.handleChange(e.target.value)}
-        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      <Select
+        value={value === '' ? EMPTY_VALUE : value}
+        onValueChange={(v) => field.handleChange(v === EMPTY_VALUE ? '' : v)}
       >
-        {placeholder && <option value="">{placeholder}</option>}
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
-        ))}
-      </select>
+        <SelectTrigger
+          id={field.name}
+          onBlur={field.handleBlur}
+          aria-invalid={errorsToShow.length > 0}
+        >
+          <SelectValue placeholder={placeholder ?? '—'} />
+        </SelectTrigger>
+        <SelectContent>
+          {placeholder && <SelectItem value={EMPTY_VALUE}>{placeholder}</SelectItem>}
+          {options.map((o) => (
+            <SelectItem key={o.value} value={o.value === '' ? EMPTY_VALUE : o.value}>
+              {o.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <FieldErrors id={`${field.name}-error`} errors={errorsToShow} />
     </div>
   );

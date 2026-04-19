@@ -1,37 +1,53 @@
 import { useState } from 'react';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { Button } from '@/components/ui/button';
+import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { Lock, Mail, User } from 'lucide-react';
+import { z } from 'zod';
+import { useAppForm } from '@/components/form';
 import { signUp } from '@/lib/auth';
+import { meQuery } from '@/queries/me';
+
+const signupSchema = z.object({
+  name: z.string().min(1, 'Skriv inn navn').max(120),
+  email: z.string().min(1, 'Skriv inn e-post').email('Ugyldig e-post'),
+  password: z
+    .string()
+    .min(8, 'Passordet må være minst 8 tegn')
+    .max(200),
+});
 
 export const Route = createFileRoute('/signup')({
+  beforeLoad: async ({ context: { queryClient } }) => {
+    const me = await queryClient.fetchQuery(meQuery);
+    if (me) throw redirect({ to: '/' });
+  },
   component: SignupPage,
 });
 
 function SignupPage() {
   const navigate = useNavigate();
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      const result = await signUp.email({ name, email, password });
+  const form = useAppForm({
+    defaultValues: { name: '', email: '', password: '' },
+    validators: { onSubmit: signupSchema },
+    onSubmit: async ({ value }) => {
+      setError(null);
+      const result = await signUp.email({
+        name: value.name,
+        email: value.email,
+        password: value.password,
+      });
       if (result.error) {
         setError(result.error.message ?? 'Kunne ikke opprette konto');
-      } else {
-        navigate({ to: '/trees' });
+        return;
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Ukjent feil');
-    } finally {
-      setLoading(false);
-    }
-  }
+      await qc.invalidateQueries({ queryKey: meQuery.queryKey });
+      await qc.invalidateQueries({ queryKey: ['trees'] });
+      navigate({ to: '/' });
+    },
+  });
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-sm flex-col justify-center gap-6 px-6 py-10">
@@ -42,45 +58,55 @@ function SignupPage() {
         </p>
       </header>
 
-      <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted-foreground">Navn</span>
-          <input
-            type="text"
-            required
-            autoComplete="name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="rounded-md border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted-foreground">E-post</span>
-          <input
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="rounded-md border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted-foreground">Passord</span>
-          <input
-            type="password"
-            required
-            autoComplete="new-password"
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="rounded-md border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </label>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          form.handleSubmit();
+        }}
+        className="flex flex-col gap-4"
+        noValidate
+      >
+        <form.AppField name="name">
+          {(field) => (
+            <field.TextField
+              label="Navn"
+              autoComplete="name"
+              placeholder="Ola Nordmann"
+              startAdornment={<User />}
+            />
+          )}
+        </form.AppField>
+
+        <form.AppField name="email">
+          {(field) => (
+            <field.TextField
+              label="E-post"
+              type="email"
+              autoComplete="email"
+              placeholder="navn@eksempel.no"
+              startAdornment={<Mail />}
+            />
+          )}
+        </form.AppField>
+
+        <form.AppField name="password">
+          {(field) => (
+            <field.PasswordField
+              label="Passord"
+              autoComplete="new-password"
+              placeholder="Minst 8 tegn"
+              startAdornment={<Lock />}
+            />
+          )}
+        </form.AppField>
+
         {error && <p className="text-sm text-destructive">{error}</p>}
-        <Button type="submit" disabled={loading}>
-          {loading ? 'Oppretter...' : 'Opprett konto'}
-        </Button>
+
+        <form.AppForm>
+          <form.SubmitButton pendingLabel="Oppretter...">
+            Opprett konto
+          </form.SubmitButton>
+        </form.AppForm>
       </form>
 
       <p className="text-sm text-muted-foreground">

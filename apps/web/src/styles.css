@@ -12,7 +12,7 @@
     --popover: 0 0% 100%;
     --popover-foreground: 150 17% 13%;
 
-    /* Brand — vibrant Aett green */
+    /* Brand — vibrant Røtter green */
     --primary: 146 95% 37%;              /* #05BA5A */
     --primary-foreground: 0 0% 100%;
 
@@ -25,6 +25,16 @@
 
     --destructive: 9 51% 37%;            /* #8C3A2E */
     --destructive-foreground: 0 0% 100%;
+
+    /* Editorial dark-green sections + warm paper canvases */
+    --accent-deep: 146 60% 13%;          /* #0e3621 */
+    --accent-deep-2: 146 54% 19%;        /* #164a2c */
+    --accent-deep-foreground: 0 0% 100%;
+    --paper: 60 30% 96%;                 /* warm cream */
+    --paper-grid: 60 8% 82%;             /* dot grid */
+    --paper-edge: 146 9% 78%;            /* SVG card borders */
+    --paper-stroke: 146 8% 64%;          /* SVG line strokes */
+    --paper-dot: 46 26% 80%;             /* anetavle dots */
 
     --border: 150 17% 90%;
     --input: 150 17% 88%;
@@ -65,6 +75,15 @@
     --input: 150 12% 18%;
     --ring: 146 80% 45%;
 
+    --accent-deep: 146 50% 9%;
+    --accent-deep-2: 146 45% 14%;
+    --accent-deep-foreground: 0 0% 100%;
+    --paper: 150 14% 14%;
+    --paper-grid: 150 12% 22%;
+    --paper-edge: 150 12% 26%;
+    --paper-stroke: 150 8% 40%;
+    --paper-dot: 150 10% 28%;
+
     --sidebar: 150 17% 10%;
     --sidebar-foreground: 80 8% 90%;
     --sidebar-primary: 146 80% 45%;
@@ -103,6 +122,53 @@
   to {
     transform: scaleX(1);
     opacity: 1;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes soft-fade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-rise {
+  opacity: 0;
+  animation: rise 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-soft-fade {
+  opacity: 0;
+  animation: soft-fade 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-soft-fade {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
