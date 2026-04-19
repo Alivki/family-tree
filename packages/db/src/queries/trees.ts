@@ -22,10 +22,12 @@ export async function listTreesForUser(userId: string) {
       gedcomVersion: tree.gedcomVersion,
       version: tree.version,
       updatedAt: tree.updatedAt,
-      personCount: sql<number>`(select count(*) from ${person} where ${person.treeId} = ${tree.id})`.as('person_count'),
+      personCount: sql<number>`count(${person.id})`.as('person_count'),
     })
     .from(tree)
+    .leftJoin(person, eq(person.treeId, tree.id))
     .where(treeAccessPredicate(userId))
+    .groupBy(tree.id)
     .orderBy(desc(tree.updatedAt));
 }
 

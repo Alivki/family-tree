@@ -1,10 +1,10 @@
 /**
- * Auto-layout for the canvas. Groups people into generations by walking
- * parent→child edges (BFS from roots), then places each generation on a
- * horizontal row with siblings clustered near their parents' midpoint.
+ * Shared layout helpers + the legacy BFS auto-layout.
  *
- * Not as pretty as Sugiyama (dagre), but zero-deps on top of what we already
- * ship. Good enough as a "Formater" reset and the hand-drag persists afterwards.
+ * `buildAdjacency` and `computeGenerations` are reused by `force-layout.ts`
+ * (D3-force radial term) and `pedigreeLayout` below. `autoLayout` is the
+ * pre-D3 fallback — kept available for reference / quick switching, but
+ * `canvas.tsx` calls `forceLayout` now.
  */
 
 export interface LayoutPerson {
@@ -36,21 +36,19 @@ export interface LayoutOptions {
 
 const DEFAULTS = { rowGap: 170, colGap: 200, partnerGap: 30 };
 
-export function autoLayout(
-  people: LayoutPerson[],
+export interface Adjacency {
+  childrenOfPerson: Map<string, string[]>;
+  parentsOfPerson: Map<string, string[]>;
+  partners: Map<string, Set<string>>;
+}
+
+export function buildAdjacency(
   families: LayoutFamily[],
   children: LayoutChildLink[],
-  opts: LayoutOptions = {},
-): LayoutPosition[] {
-  const ROW_GAP = opts.rowGap ?? DEFAULTS.rowGap;
-  const COL_GAP = opts.colGap ?? DEFAULTS.colGap;
-  const PARTNER_GAP = opts.partnerGap ?? DEFAULTS.partnerGap;
-  if (people.length === 0) return [];
-
+): Adjacency {
   const childrenOfPerson = new Map<string, string[]>();
   const parentsOfPerson = new Map<string, string[]>();
   const famById = new Map(families.map((f) => [f.id, f]));
-
   for (const link of children) {
     const fam = famById.get(link.familyId);
     if (!fam) continue;
@@ -64,7 +62,6 @@ export function autoLayout(
       childrenOfPerson.set(pid, list);
     }
   }
-
   const partners = new Map<string, Set<string>>();
   for (const f of families) {
     if (f.husbandPersonId && f.wifePersonId) {
@@ -72,29 +69,91 @@ export function autoLayout(
       addPair(partners, f.wifePersonId, f.husbandPersonId);
     }
   }
+  return { childrenOfPerson, parentsOfPerson, partners };
+}
 
+/**
+ * Generation index per person — descent-only.
+ *
+ * Children inherit `parentGen + 1`; parents inherit `childGen − 1`. Partners
+ * do NOT share a generation by force: real genealogies have cross-generation
+ * marriages (e.g., A marries A's first cousin once removed). The ELK layered
+ * layout routes those spouse edges through virtual nodes on intermediate rows.
+ *
+ * Fallback: a "married-in" person with no descent in the tree (no parents, no
+ * children) inherits their partner's generation — otherwise they'd float to 0
+ * and look orphaned next to a spouse who's actually deep in the tree.
+ */
+export function computeGenerations(
+  people: LayoutPerson[],
+  families: LayoutFamily[],
+  children: LayoutChildLink[],
+  focalId?: string,
+): Map<string, number> {
+  const { childrenOfPerson, parentsOfPerson, partners } = buildAdjacency(families, children);
   const gen = new Map<string, number>();
-  const roots = people.filter((p) => !parentsOfPerson.has(p.id));
-  const queue: { id: string; g: number }[] = roots.map((r) => ({ id: r.id, g: 0 }));
-  const seen = new Set<string>();
-  while (queue.length) {
-    const { id, g } = queue.shift()!;
-    if (seen.has(id)) {
-      gen.set(id, Math.max(gen.get(id) ?? g, g));
-      continue;
+
+  const bfsDescent = (seedId: string, seedGen: number) => {
+    const q: Array<{ id: string; g: number }> = [{ id: seedId, g: seedGen }];
+    while (q.length) {
+      const { id, g } = q.shift()!;
+      if (gen.has(id)) continue;
+      gen.set(id, g);
+      for (const cid of childrenOfPerson.get(id) ?? []) {
+        if (!gen.has(cid)) q.push({ id: cid, g: g + 1 });
+      }
+      for (const pid of parentsOfPerson.get(id) ?? []) {
+        if (!gen.has(pid)) q.push({ id: pid, g: g - 1 });
+      }
     }
-    seen.add(id);
-    gen.set(id, g);
-    for (const pid of partners.get(id) ?? []) {
-      if (!seen.has(pid)) queue.push({ id: pid, g });
-    }
-    for (const cid of childrenOfPerson.get(id) ?? []) {
-      queue.push({ id: cid, g: g + 1 });
+  };
+
+  if (focalId && people.some((p) => p.id === focalId)) {
+    bfsDescent(focalId, 0);
+  }
+
+  // Pull in married-in spouses (no descent connection) at their partner's gen.
+  // Iterate to a fixed point so chains of married-ins resolve.
+  let progress = true;
+  while (progress) {
+    progress = false;
+    for (const p of people) {
+      if (gen.has(p.id)) continue;
+      for (const partnerId of partners.get(p.id) ?? []) {
+        const pg = gen.get(partnerId);
+        if (pg != null) {
+          bfsDescent(p.id, pg);
+          progress = true;
+          break;
+        }
+      }
     }
   }
+
+  // Whatever's left is a fully disconnected component — root it at 0.
   for (const p of people) {
-    if (!gen.has(p.id)) gen.set(p.id, 0);
+    if (!gen.has(p.id)) bfsDescent(p.id, 0);
   }
+  return gen;
+}
+
+export function autoLayout(
+  people: LayoutPerson[],
+  families: LayoutFamily[],
+  children: LayoutChildLink[],
+  opts: LayoutOptions = {},
+): LayoutPosition[] {
+  const ROW_GAP = opts.rowGap ?? DEFAULTS.rowGap;
+  const COL_GAP = opts.colGap ?? DEFAULTS.colGap;
+  const PARTNER_GAP = opts.partnerGap ?? DEFAULTS.partnerGap;
+  if (people.length === 0) return [];
+
+  const { childrenOfPerson: _coc, parentsOfPerson, partners } = buildAdjacency(
+    families,
+    children,
+  );
+  const gen = computeGenerations(people, families, children);
+  void _coc;
 
   const byGen = new Map<number, string[]>();
   for (const [id, g] of gen.entries()) {
